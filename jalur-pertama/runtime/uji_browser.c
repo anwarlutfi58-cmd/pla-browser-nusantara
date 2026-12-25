@@ -7,7 +7,7 @@ typedef size_t nus_size_t;
 #include "jalur_browser.h"
 
 static int gagal = 0;
-static void periksa(const char *nama, const void *syarat) {
+static void periksa(const char *nama, int syarat) {
     printf("%s: %s\n", syarat ? "LULUS" : "GAGAL", nama);
     if (!syarat) gagal++;
 }
@@ -39,24 +39,24 @@ int main(void) {
                                &diblokir);
     char url[2048];
     printf("--- hasil urai ---\n%s-------------------\n", hasil);
-    periksa("judul halaman", strstr(hasil, "judul\tContoh & Uji"));
-    periksa("judul1", strstr(hasil, "judul1\tJudul Utama"));
-    periksa("paragraf", strstr(hasil,
+    periksa("judul halaman", !!strstr(hasil, "judul\tContoh & Uji"));
+    periksa("judul1", !!strstr(hasil, "judul1\tJudul Utama"));
+    periksa("paragraf", !!strstr(hasil,
             "paragraf\tHalo dunia, ini paragraf pertama."));
-    periksa("tautan relatif jadi mutlak", strstr(hasil,
+    periksa("tautan relatif jadi mutlak", !!strstr(hasil,
             "tautan\tBuka halaman dua\thttps://contoh.id/halaman-dua"));
-    periksa("tautan entitas", strstr(hasil,
+    periksa("tautan entitas", !!strstr(hasil,
             "https://contoh.id/a?x=1&y=2"));
-    periksa("butir", strstr(hasil, "butir\tButir satu"));
+    periksa("butir", !!strstr(hasil, "butir\tButir satu"));
     periksa("iklan kelas diblokir",
             !strstr(hasil, "IKLAN HARUS HILANG") && diblokir >= 1);
-    periksa("kolom pencarian", strstr(hasil,
+    periksa("kolom pencarian", !!strstr(hasil,
             "kolom\tKata pencarian\thttps://contoh.id/cari|q|text"));
-    periksa("tombol", strstr(hasil, "tombol\tTekan"));
-    periksa("gambar alt", strstr(hasil, "gambar\tFoto contoh"));
-    periksa("js document.write hitung", strstr(hasil,
+    periksa("tombol", !!strstr(hasil, "tombol\tTekan"));
+    periksa("gambar alt", !!strstr(hasil, "gambar\tFoto contoh"));
+    periksa("js document.write hitung", !!strstr(hasil,
             "js\tHalo Bos, hasil 14"));
-    periksa("js if", strstr(hasil, "js\tlebih dari sepuluh"));
+    periksa("js if", !!strstr(hasil, "js\tlebih dari sepuluh"));
     periksa("style tidak bocor", !strstr(hasil, "color:red"));
     free(hasil);
     br_url_selesaikan("https://a.id/x/y/z.html", "../w.html",
