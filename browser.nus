@@ -1,0 +1,493 @@
+// PlaBrowser Nusantara — browser dari nol Bahasa Nusantara
+// jalur pertama. Mesin HTML dan JavaScript subset buatan
+// sendiri di runtime/jalur_browser.h, tanpa WebView.
+// Tampilan daftar per bagian: satu label TalkBack sekali.
+
+isi pesan = "PlaBrowser siap"
+isi tombol = []
+isi layar = "halaman"
+isi alamat = ""
+isi alamat_ketik = ""
+isi judul_halaman = "Beranda"
+isi elemen = []
+isi halaman_ke = 0
+isi per_halaman = 8
+isi riwayat_url = []
+isi riwayat_posisi = 0 - 1
+isi tab_url = ["about:beranda"]
+isi tab_judul = ["Beranda"]
+isi tab_aktif = 0
+isi nilai_kolom = kamus()
+isi daftar_simpan = []
+
+fungsi berkas(nama) {
+    isi folder = folder_aplikasi()
+    jika folder == "" atau folder == 0 { kembali nama }
+    kembali folder + "/" + nama
+}
+
+fungsi label_jenis(jenis, label) {
+    jika jenis == "judul" { kembali "Judul halaman, " + label }
+    jika jenis == "judul1" { kembali "Judul besar, " + label }
+    jika jenis == "judul2" { kembali "Judul, " + label }
+    jika jenis == "judul3" atau jenis == "judul4" atau
+       jenis == "judul5" atau jenis == "judul6" {
+        kembali "Subjudul, " + label
+    }
+    jika jenis == "tautan" { kembali "Tautan, " + label }
+    jika jenis == "tombol" { kembali "Tombol, " + label }
+    jika jenis == "kolom" { kembali "Kolom isian, " + label }
+    jika jenis == "butir" { kembali "Butir, " + label }
+    jika jenis == "gambar" { kembali "Gambar, " + label }
+    jika jenis == "js" { kembali label }
+    kembali label
+}
+
+fungsi kode_url(teks_asli) {
+    isi hasil = ""
+    isi i = 0
+    selama i < panjang(teks_asli) {
+        isi c = potong_teks(teks_asli, i, i + 1)
+        jika c == " " { hasil = hasil + "+" }
+        kalau tidak jika c == "&" { hasil = hasil + "%26" }
+        kalau tidak jika c == "=" { hasil = hasil + "%3D" }
+        kalau tidak jika c == "?" { hasil = hasil + "%3F" }
+        kalau tidak jika c == "#" { hasil = hasil + "%23" }
+        kalau tidak jika c == "+" { hasil = hasil + "%2B" }
+        kalau tidak { hasil = hasil + c }
+        i = i + 1
+    }
+    kembali hasil
+}
+
+fungsi normalkan_alamat(masukan) {
+    isi t = rapikan_teks(masukan)
+    jika mulai_dengan(t, "https://") atau
+       mulai_dengan(t, "http://") atau
+       mulai_dengan(t, "about:") { kembali t }
+    jika mengandung(t, ".") dan bukan mengandung(t, " ") {
+        kembali "https://" + t
+    }
+    kembali "https://lite.duckduckgo.com/lite/?q=" + kode_url(t)
+}
+
+fungsi urai_hasil(hasil) {
+    elemen = []
+    judul_halaman = alamat
+    untuk baris dalam pisah_teks(hasil, "\n") {
+        jika panjang(baris) > 0 {
+            isi bagian = pisah_teks(baris, "\t")
+            isi jenis = bagian[0]
+            isi label = ""
+            isi target = ""
+            jika panjang(bagian) > 1 { label = bagian[1] }
+            jika panjang(bagian) > 2 { target = bagian[2] }
+            tambah(elemen, [jenis, label, target])
+            jika jenis == "judul" { judul_halaman = label }
+        }
+    }
+}
+
+fungsi tampil_beranda() {
+    alamat = "about:beranda"
+    alamat_ketik = ""
+    judul_halaman = "Beranda PlaBrowser"
+    elemen = [
+        ["judul1", "PlaBrowser Nusantara", ""],
+        ["paragraf", "Browser dari nol Bahasa Nusantara. " +
+            "Halaman ditampilkan sebagai daftar per bagian " +
+            "supaya mudah dijelajahi pembaca layar.", ""],
+        ["tautan", "Wikipedia Bahasa Indonesia",
+            "https://id.wikipedia.org/wiki/Halaman_Utama"],
+        ["tautan", "Contoh halaman sederhana",
+            "https://example.com/"],
+        ["tautan", "GitHub Bos",
+            "https://github.com/anwarlutfi58-cmd"],
+        ["paragraf", "Ketik alamat atau kata pencarian di " +
+            "kolom alamat, lalu ketuk Buka.", ""]
+    ]
+    halaman_ke = 0
+    layar = "halaman"
+    pesan = judul_halaman
+    simpan_tab()
+}
+
+fungsi simpan_tab() {
+    tab_url[tab_aktif] = alamat
+    tab_judul[tab_aktif] = judul_halaman
+}
+
+fungsi catat_riwayat(url, judul) {
+    isi lama = baca_berkas(berkas("riwayat.txt"))
+    jika lama == 0 { lama = "" }
+    tulis_berkas(berkas("riwayat.txt"),
+        judul + "\t" + url + "\n" + teks(lama))
+}
+
+fungsi buka_url(url_baru, catat) {
+    alamat = normalkan_alamat(url_baru)
+    alamat_ketik = alamat
+    jika alamat == "about:beranda" {
+        tampil_beranda()
+        kembali kosong
+    }
+    pesan = "Memuat " + alamat
+    isi html = internet_ambil(alamat)
+    jika panjang(html) == 0 {
+        elemen = [["judul1", "Halaman gagal dimuat", ""],
+                  ["paragraf", "Periksa internet, lalu ketuk " +
+                      "Muat Ulang. Alamat: " + alamat, ""]]
+        judul_halaman = "Gagal dimuat"
+    } kalau tidak {
+        urai_hasil(browser_urai(html, alamat))
+        jika panjang(elemen) == 0 {
+            elemen = [["paragraf", "Halaman ini tidak punya " +
+                "teks yang bisa dibaca tanpa JavaScript " +
+                "penuh.", ""]]
+        }
+    }
+    halaman_ke = 0
+    layar = "halaman"
+    pesan = judul_halaman + ", " + teks(panjang(elemen)) +
+        " bagian"
+    simpan_tab()
+    jika catat {
+        // Potong riwayat maju, lalu tambah.
+        isi daftar_baru = []
+        isi i = 0
+        selama i <= riwayat_posisi dan i < panjang(riwayat_url) {
+            tambah(daftar_baru, riwayat_url[i])
+            i = i + 1
+        }
+        tambah(daftar_baru, alamat)
+        riwayat_url = daftar_baru
+        riwayat_posisi = panjang(riwayat_url) - 1
+        catat_riwayat(alamat, judul_halaman)
+    }
+}
+
+fungsi utama() {
+    tampil_beranda()
+    pesan = "PlaBrowser siap, " + judul_halaman
+    cetak("PlaBrowser", judul_halaman, panjang(elemen))
+}
+
+fungsi ubah_teks_kolom(indeks, teks_baru) {
+    jika indeks == 900 {
+        alamat_ketik = teks_baru
+        kembali 1
+    }
+    jika indeks >= 1000 {
+        isi urutan = indeks - 1000
+        isi posisi = halaman_ke * per_halaman + urutan
+        jika posisi < panjang(elemen) {
+            nilai_kolom[elemen[posisi][2]] = teks_baru
+        }
+        kembali 1
+    }
+    kembali 0
+}
+
+fungsi kembali_layar() {
+    jika layar != "halaman" {
+        layar = "halaman"
+        pesan = judul_halaman
+        kembali 1
+    }
+    jika riwayat_posisi > 0 {
+        riwayat_posisi = riwayat_posisi - 1
+        buka_url(riwayat_url[riwayat_posisi], salah)
+        kembali 1
+    }
+    kembali 0
+}
+
+fungsi tombol_baru(x, y, lebar, tinggi, label, label_akses,
+                   aksi) {
+    gambar_kotak_bulat(x, y, lebar, tinggi, 18, 52, 60, 84)
+    gambar_teks(x + 16, y + tinggi * 0.32, tinggi * 0.34,
+                label, 255, 255, 255)
+    tambah(tombol, [x, y, lebar, tinggi, aksi])
+    catat_tombol(x, y, lebar, tinggi + 6, label_akses)
+}
+
+fungsi gambar_kepala(judul) {
+    isi lebar_layar = layar_lebar()
+    isi tepi = lebar_layar * 0.04
+    gambar_latar(16, 22, 38)
+    gambar_teks(tepi, tepi * 0.7, lebar_layar * 0.06,
+                judul, 255, 255, 255)
+    gambar_teks(tepi, tepi * 0.7 + lebar_layar * 0.08,
+                lebar_layar * 0.036, pesan, 255, 220, 120)
+    kembali tepi * 0.7 + lebar_layar * 0.15
+}
+
+fungsi gambar() {
+    tombol = []
+    catat_status(pesan)
+    isi lebar_layar = layar_lebar()
+    isi tinggi_layar = layar_tinggi()
+    isi tepi = lebar_layar * 0.04
+    isi lebar = lebar_layar - tepi * 2
+    isi tinggi_baris = tinggi_layar * 0.062
+    isi y = gambar_kepala("PlaBrowser")
+    // Kolom alamat: EditText asli, satu label.
+    gambar_kotak_bulat(tepi, y, lebar * 0.78, tinggi_baris,
+                       18, 28, 38, 60)
+    catat_kolom_teks(900, tepi, y, lebar * 0.78, tinggi_baris,
+                     alamat_ketik, "Kolom alamat atau pencarian")
+    tambah(tombol, [tepi, y, lebar * 0.78, tinggi_baris,
+                    "kolom-alamat"])
+    tombol_baru(tepi + lebar * 0.80, y, lebar * 0.20,
+                tinggi_baris, "Buka", "Buka alamat", "buka")
+    y = y + tinggi_baris + 10
+    // Baris alat: dua kolom tombol kecil.
+    isi alat = [["Kembali", "kembali"], ["Maju", "maju"],
+                ["Muat Ulang", "muat-ulang"],
+                ["Beranda", "beranda"],
+                ["Tab", "tab"], ["Bookmark", "bookmark"],
+                ["Riwayat", "riwayat"], ["Unduh", "unduh"]]
+    isi i = 0
+    selama i < panjang(alat) {
+        isi kolom = i % 4
+        isi baris = lantai(i / 4)
+        tombol_baru(tepi + kolom * (lebar / 4),
+                    y + baris * (tinggi_baris * 0.8 + 8),
+                    lebar / 4 - 6, tinggi_baris * 0.8,
+                    alat[i][0], alat[i][0], alat[i][1])
+        i = i + 1
+    }
+    y = y + 2 * (tinggi_baris * 0.8 + 8) + 6
+    jika layar == "halaman" {
+        isi awal = halaman_ke * per_halaman
+        isi akhir = awal + per_halaman
+        jika akhir > panjang(elemen) { akhir = panjang(elemen) }
+        isi urutan = 0
+        selama awal + urutan < akhir {
+            isi e = elemen[awal + urutan]
+            isi label_akses = label_jenis(e[0], e[1])
+            jika e[0] == "kolom" {
+                gambar_kotak_bulat(tepi, y, lebar, tinggi_baris,
+                                   18, 28, 38, 60)
+                isi nilai = ""
+                jika ada(nilai_kolom, e[2]) {
+                    nilai = nilai_kolom[e[2]]
+                }
+                catat_kolom_teks(1000 + urutan, tepi, y, lebar,
+                                 tinggi_baris, nilai,
+                                 label_akses)
+                tambah(tombol, [tepi, y, lebar, tinggi_baris,
+                                "kolom:" + teks(urutan)])
+            } kalau tidak {
+                tombol_baru(tepi, y, lebar, tinggi_baris,
+                            e[1], label_akses,
+                            "elemen:" + teks(urutan))
+            }
+            y = y + tinggi_baris + 8
+            urutan = urutan + 1
+        }
+        jika halaman_ke > 0 {
+            tombol_baru(tepi, y, lebar / 2 - 6, tinggi_baris,
+                        "Bagian Sebelumnya",
+                        "Bagian sebelumnya", "sebelumnya")
+        }
+        jika akhir < panjang(elemen) {
+            tombol_baru(tepi + lebar / 2, y, lebar / 2 - 6,
+                        tinggi_baris, "Bagian Berikutnya",
+                        "Bagian berikutnya, " +
+                        teks(panjang(elemen) - akhir) +
+                        " bagian lagi", "berikutnya")
+        }
+    }
+    jika layar == "tab" atau layar == "bookmark" atau
+       layar == "riwayat" {
+        isi urutan = 0
+        untuk item dalam daftar_simpan {
+            tombol_baru(tepi, y, lebar, tinggi_baris,
+                        item[0], item[0],
+                        "simpan:" + teks(urutan))
+            y = y + tinggi_baris + 8
+            urutan = urutan + 1
+            jika urutan >= 9 { kembali kosong }
+        }
+        tombol_baru(tepi, y, lebar, tinggi_baris, "Kembali",
+                    "Kembali ke halaman", "tutup-daftar")
+    }
+}
+
+fungsi muat_daftar(nama_berkas) {
+    daftar_simpan = []
+    isi isi_berkas = baca_berkas(berkas(nama_berkas))
+    jika isi_berkas == 0 { kembali kosong }
+    untuk baris dalam pisah_teks(teks(isi_berkas), "\n") {
+        jika panjang(baris) > 0 dan
+           panjang(daftar_simpan) < 30 {
+            isi bagian = pisah_teks(baris, "\t")
+            jika panjang(bagian) >= 2 {
+                tambah(daftar_simpan,
+                       [bagian[0] + ", " + bagian[1], bagian[1]])
+            }
+        }
+    }
+}
+
+fungsi aksi_tab() {
+    daftar_simpan = []
+    isi i = 0
+    selama i < panjang(tab_url) {
+        isi tanda = ""
+        jika i == tab_aktif { tanda = "Tab aktif, " }
+        kalau tidak { tanda = "Tab tidur, " }
+        tambah(daftar_simpan,
+               [tanda + tab_judul[i] + ", " + tab_url[i],
+                "tab:" + teks(i)])
+        i = i + 1
+    }
+    tambah(daftar_simpan, ["Tab Baru", "tab-baru"])
+    layar = "tab"
+    pesan = teks(panjang(tab_url)) + " tab, tab tidak aktif " +
+        "tidur hanya menyimpan alamat"
+}
+
+fungsi kirim_formulir(target) {
+    isi bagian = pisah_teks(target, "|")
+    isi aksi = bagian[0]
+    isi tanya = ""
+    untuk kunci dalam kunci(nilai_kolom) {
+        isi potong = pisah_teks(kunci, "|")
+        jika panjang(potong) >= 2 dan potong[0] == aksi dan
+           potong[1] != "" {
+            jika panjang(tanya) > 0 { tanya = tanya + "&" }
+            tanya = tanya + kode_url(potong[1]) + "=" +
+                kode_url(nilai_kolom[kunci])
+        }
+    }
+    jika panjang(tanya) > 0 {
+        jika mengandung(aksi, "?") {
+            buka_url(aksi + "&" + tanya, benar)
+        } kalau tidak {
+            buka_url(aksi + "?" + tanya, benar)
+        }
+    } kalau tidak {
+        buka_url(aksi, benar)
+    }
+}
+
+fungsi aksi_elemen(urutan) {
+    isi posisi = halaman_ke * per_halaman + urutan
+    jika posisi >= panjang(elemen) { kembali kosong }
+    isi e = elemen[posisi]
+    jika e[0] == "tautan" dan panjang(e[2]) > 0 {
+        buka_url(e[2], benar)
+    } kalau tidak jika e[0] == "tombol" dan
+               mengandung(e[2], "|") {
+        kirim_formulir(e[2])
+    } kalau tidak jika e[0] == "gambar" dan
+               panjang(e[2]) > 0 {
+        pesan = "Gambar, " + e[1] + ". Ketuk Unduh untuk " +
+            "menyimpan berkas halaman ini."
+    } kalau tidak {
+        pesan = label_jenis(e[0], e[1])
+    }
+}
+
+fungsi sentuh(x, y, jenis) {
+    jika jenis != 0 { kembali kosong }
+    untuk t dalam tombol {
+        jika x >= t[0] dan x <= t[0] + t[2] dan
+           y >= t[1] dan y <= t[1] + t[3] {
+            isi aksi = t[4]
+            jika aksi == "buka" {
+                buka_url(alamat_ketik, benar)
+            } kalau tidak jika aksi == "kembali" {
+                jika kembali_layar() == 0 {
+                    pesan = "Tidak ada halaman sebelumnya"
+                }
+            } kalau tidak jika aksi == "maju" {
+                jika riwayat_posisi + 1 <
+                   panjang(riwayat_url) {
+                    riwayat_posisi = riwayat_posisi + 1
+                    buka_url(riwayat_url[riwayat_posisi], salah)
+                } kalau tidak {
+                    pesan = "Tidak ada halaman berikutnya"
+                }
+            } kalau tidak jika aksi == "muat-ulang" {
+                buka_url(alamat, salah)
+            } kalau tidak jika aksi == "beranda" {
+                tampil_beranda()
+            } kalau tidak jika aksi == "tab" {
+                aksi_tab()
+            } kalau tidak jika aksi == "bookmark" {
+                muat_daftar("bookmark.txt")
+                tambah(daftar_simpan,
+                       ["Simpan Halaman Ini sebagai Bookmark",
+                        "simpan-bookmark"])
+                layar = "bookmark"
+                pesan = "Bookmark, " +
+                    teks(panjang(daftar_simpan) - 1) + " tersimpan"
+            } kalau tidak jika aksi == "riwayat" {
+                muat_daftar("riwayat.txt")
+                layar = "riwayat"
+                pesan = "Riwayat, " +
+                    teks(panjang(daftar_simpan)) + " halaman"
+            } kalau tidak jika aksi == "unduh" {
+                isi nama = "halaman.html"
+                isi jalur = berkas(nama)
+                jika internet_unduh(alamat, jalur) == 1 {
+                    pesan = "Terunduh ke " + jalur
+                } kalau tidak {
+                    pesan = "Unduhan gagal"
+                }
+            } kalau tidak jika aksi == "berikutnya" {
+                halaman_ke = halaman_ke + 1
+                pesan = "Bagian " +
+                    teks(halaman_ke * per_halaman + 1) +
+                    " sampai " +
+                    teks((halaman_ke + 1) * per_halaman) +
+                    " dari " + teks(panjang(elemen))
+            } kalau tidak jika aksi == "sebelumnya" {
+                halaman_ke = halaman_ke - 1
+                pesan = "Bagian sebelumnya"
+            } kalau tidak jika aksi == "tutup-daftar" {
+                layar = "halaman"
+                pesan = judul_halaman
+            } kalau tidak jika mulai_dengan(aksi, "elemen:") {
+                aksi_elemen(angka(potong_teks(aksi, 7,
+                                              panjang(aksi))))
+            } kalau tidak jika mulai_dengan(aksi, "simpan:") {
+                isi urutan = angka(potong_teks(aksi, 7,
+                                               panjang(aksi)))
+                isi item = daftar_simpan[urutan]
+                jika item[1] == "simpan-bookmark" {
+                    isi lama = baca_berkas(
+                        berkas("bookmark.txt"))
+                    jika lama == 0 { lama = "" }
+                    tulis_berkas(berkas("bookmark.txt"),
+                        judul_halaman + "\t" + alamat + "\n" +
+                        teks(lama))
+                    pesan = "Bookmark tersimpan, " +
+                        judul_halaman
+                    layar = "halaman"
+                } kalau tidak jika item[1] == "tab-baru" {
+                    jika panjang(tab_url) >= 8 {
+                        pesan = "Tab penuh, delapan tab. " +
+                            "Tab tidur tetap ringan."
+                    } kalau tidak {
+                        tambah(tab_url, "about:beranda")
+                        tambah(tab_judul, "Beranda")
+                        tab_aktif = panjang(tab_url) - 1
+                        tampil_beranda()
+                    }
+                } kalau tidak jika mulai_dengan(item[1],
+                                                 "tab:") {
+                    tab_aktif = angka(potong_teks(
+                        item[1], 4, panjang(item[1])))
+                    buka_url(tab_url[tab_aktif], salah)
+                } kalau tidak {
+                    buka_url(item[1], benar)
+                }
+            }
+            kembali kosong
+        }
+    }
+}
